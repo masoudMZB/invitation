@@ -567,6 +567,16 @@
     sections.forEach((section) => navIO.observe(section));
   }
 
+  function initMusicDock() {
+    const dock = $("#musicDock");
+    const rsvp = $("#rsvp");
+    if (!dock || !rsvp || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      dock.classList.toggle("is-hidden", entry.isIntersecting);
+    }, { threshold: .04 });
+    observer.observe(rsvp);
+  }
+
   /* ---------- BOOT ---------- */
   body.classList.add("is-locked");
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -575,6 +585,7 @@
   initContent();
   initRSVP();
   initNav();
+  initMusicDock();
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 

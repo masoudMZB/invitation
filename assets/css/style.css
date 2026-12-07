@@ -94,6 +94,7 @@ body {
 
 body.is-locked {
   overflow: hidden;
+  height: 100vh;
   height: 100svh;
 }
 
@@ -443,6 +444,7 @@ body::after {
 /* ---------- HERO ---------- */
 .hero {
   position: relative;
+  min-height: 100vh;
   min-height: 100svh;
   display: grid;
   place-items: center;
@@ -494,6 +496,7 @@ body::after {
 
 .arch-wrap {
   position: relative;
+  width: min(640px, 94vw, calc(88vh * .711));
   width: min(640px, 94vw, calc(88svh * .711));
   aspect-ratio: 640 / 900;
   container-type: inline-size;
@@ -1472,7 +1475,10 @@ body.is-ready .music-dock { opacity: 1; transform: none; pointer-events: auto; }
   .section { padding: 72px 0; }
 
   .hero { padding-bottom: 58px; }
-  .arch-wrap { width: min(94vw, calc(84svh * .711)); }
+  .arch-wrap {
+    width: min(94vw, calc(84vh * .711));
+    width: min(94vw, calc(84svh * .711));
+  }
   .arch__content { inset: 13% 13% 13%; }
 
   .names {
@@ -1529,6 +1535,11 @@ body.is-ready .music-dock { opacity: 1; transform: none; pointer-events: auto; }
 
   .music-dock { left: 14px; top: 14px; bottom: auto; }
   .music-dock__label { display: none; }
+  body.is-ready .music-dock.is-hidden {
+    opacity: 0;
+    transform: translateY(-8px);
+    pointer-events: none;
+  }
   .toast { bottom: 76px; max-width: calc(100vw - 32px); white-space: normal; text-align: center; }
 }
 
