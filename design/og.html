@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>OG — مسعود و حانیه</title>
+<style>
+  @font-face {
+    font-family: "Vazirmatn";
+    src: url("../assets/fonts/Vazirmatn-Regular.woff2") format("woff2");
+    font-weight: 400;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Vazirmatn";
+    src: url("../assets/fonts/Vazirmatn-Bold.woff2") format("woff2");
+    font-weight: 700;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Gulzar";
+    src: url("../assets/fonts/Gulzar-Regular.woff2") format("woff2");
+    font-weight: 400;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Cormorant";
+    src: url("../assets/fonts/CormorantGaramond.woff2") format("woff2");
+    font-weight: 300 700;
+    font-display: block;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { width: 1200px; height: 630px; margin: 0; overflow: hidden; }
+  body {
+    position: relative;
+    font-family: "Vazirmatn", sans-serif;
+    color: #f7eedc;
+    background:
+      radial-gradient(ellipse at 50% -10%, #16415f 0%, #0b2237 40%, #050f1a 100%);
+  }
+
+  .pattern {
+    position: absolute;
+    inset: 0;
+    opacity: .075;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84' viewBox='0 0 84 84'%3E%3Cg fill='none' stroke='%23c9a24a' stroke-width='.9'%3E%3Cpath d='M42 8 49 35 76 42 49 49 42 76 35 49 8 42 35 35Z'/%3E%3Ccircle cx='42' cy='42' r='2.4'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 84px 84px;
+  }
+
+  .glow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 720px;
+    height: 420px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(ellipse, rgba(201, 162, 74, .16), rgba(201, 162, 74, 0) 68%);
+    filter: blur(10px);
+  }
+
+  .frame {
+    position: absolute;
+    inset: 26px;
+    border: 1px solid rgba(201, 162, 74, .42);
+  }
+  .frame::before {
+    content: "";
+    position: absolute;
+    inset: 8px;
+    border: 1px solid rgba(201, 162, 74, .18);
+  }
+
+  .corner {
+    position: absolute;
+    width: 174px;
+    height: 232px;
+    color: #c9a24a;
+    opacity: .12;
+  }
+  .corner.l { left: 58px; top: 50%; transform: translateY(-50%) rotate(-8deg); }
+  .corner.r { right: 58px; top: 50%; transform: translateY(-50%) rotate(8deg) scaleX(-1); }
+
+  .content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding-bottom: 16px;
+  }
+
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 17px;
+    color: #e3c778;
+    margin-bottom: 12px;
+  }
+  .eyebrow i {
+    display: block;
+    width: 30px;
+    height: 1px;
+    background: #c9a24a;
+    opacity: .55;
+  }
+
+  .names {
+    font-family: "Gulzar", serif;
+    font-size: 108px;
+    line-height: 1.35;
+    color: #f8ecc8;
+    margin: 0;
+    text-shadow: 0 0 42px rgba(227, 199, 120, .16);
+  }
+  .names span {
+    font-family: "Vazirmatn", sans-serif;
+    font-size: 40px;
+    color: #c9a24a;
+    margin: 0 .16em;
+    vertical-align: middle;
+  }
+
+  .latin {
+    direction: ltr;
+    font-family: "Cormorant", serif;
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: .34em;
+    color: #e3c778;
+    margin: 10px 0 0;
+  }
+
+  .rule {
+    width: 440px;
+    height: 1px;
+    margin: 24px 0 18px;
+    background: linear-gradient(90deg, transparent, #c9a24a 30%, #f0dca6 50%, #c9a24a 70%, transparent);
+    opacity: .8;
+  }
+
+  .date {
+    font-size: 23px;
+    color: rgba(247, 238, 220, .88);
+  }
+  .date b { color: #f0dca6; font-weight: 500; }
+
+  .url {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 44px;
+    z-index: 3;
+    text-align: center;
+    direction: ltr;
+    font-size: 14px;
+    letter-spacing: .12em;
+    color: rgba(247, 238, 220, .38);
+  }
+
+  .crumb {
+    position: absolute;
+    bottom: 44px;
+    right: 62px;
+    z-index: 3;
+    font-size: 13px;
+    color: rgba(247, 238, 220, .3);
+  }
+</style>
+</head>
+<body>
+  <div class="pattern"></div>
+  <div class="glow"></div>
+  <div class="frame"></div>
+
+  <svg class="corner l" viewBox="0 0 120 160" fill="none" stroke="currentColor" stroke-width="1.2">
+    <path d="M60 6c24 34 42 60 42 86 0 30-18 54-42 64-24-10-42-34-42-64C18 66 36 40 60 6Z"/>
+    <path d="M60 28c16 27 24 48 24 66 0 21-10 38-24 46-14-8-24-25-24-46 0-18 8-39 24-66Z"/>
+    <path d="M60 64l4 20 20 4-20 4-4 20-4-20-20-4 20-4z" fill="currentColor" opacity=".8" stroke="none"/>
+  </svg>
+  <svg class="corner r" viewBox="0 0 120 160" fill="none" stroke="currentColor" stroke-width="1.2">
+    <path d="M60 6c24 34 42 60 42 86 0 30-18 54-42 64-24-10-42-34-42-64C18 66 36 40 60 6Z"/>
+    <path d="M60 28c16 27 24 48 24 66 0 21-10 38-24 46-14-8-24-25-24-46 0-18 8-39 24-66Z"/>
+    <path d="M60 64l4 20 20 4-20 4-4 20-4-20-20-4 20-4z" fill="currentColor" opacity=".8" stroke="none"/>
+  </svg>
+
+  <div class="content">
+    <div class="eyebrow"><i></i> دعوت‌نامهٔ عقد <i></i></div>
+    <p class="names">مسعود <span>و</span> حانیه</p>
+    <p class="latin">MASOUD &amp; HANIEH</p>
+    <div class="rule"></div>
+    <p class="date"><b>چهارشنبه ۹ دی ۱۴۰۵</b> &nbsp;·&nbsp; ۳۰ دسامبر ۲۰۲۶</p>
+  </div>
+
+  <div class="url">masoudmzb.github.io/invitation</div>
+  <div class="crumb">با عشق، برای آغاز یک زندگی</div>
+</body>
+</html>
