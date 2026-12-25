@@ -1,5 +1,5 @@
 /* ============================================================
-   دعوت‌نامهٔ عقد مسعود و حانیه
+   دعوت‌نامهٔ عقد حانیه و مسعود
    صفحهٔ ۱: کارت دعوت | صفحهٔ ۲: قاب عکس یادگاری
    ============================================================ */
 (() => {
@@ -28,15 +28,20 @@
   }
 
   /* ============================================================
-     موسیقی — از ثانیهٔ ۲۰ فایل، با تکرار همان بخش
+     موسیقی — پخش خودکار از ثانیهٔ ۲۰ فایل، با تکرار همان بخش
      ============================================================ */
   const audio = $("#bgm");
   const musicBtn = $("#musicBtn");
   const START_AT = CONFIG.musicStart;
+  const GESTURE_EVENTS = ["pointerdown", "touchstart", "mousedown", "keydown", "click", "wheel"];
   let userPaused = false;
   let gestureArmed = false;
+  let mutedAutoplay = false;
 
-  if (audio) audio.volume = CONFIG.musicVolume;
+  if (audio) {
+    audio.volume = CONFIG.musicVolume;
+    audio.muted = false;
+  }
 
   function setMusicUI(playing) {
     if (!musicBtn) return;
@@ -57,45 +62,76 @@
     }
   }
 
-  async function tryPlayMusic() {
-    if (!audio) return false;
-    seekToStart(false);
-    try {
-      await audio.play();
-      return true;
-    } catch (_) {
-      setMusicUI(false);
-      return false;
-    }
-  }
-
   function disarmGesture() {
+    if (!gestureArmed) return;
     gestureArmed = false;
-    document.removeEventListener("pointerdown", onFirstGesture, true);
-    document.removeEventListener("keydown", onFirstGesture, true);
+    GESTURE_EVENTS.forEach((type) => {
+      document.removeEventListener(type, onFirstGesture, true);
+    });
   }
 
   function onFirstGesture(event) {
     if (!gestureArmed) return;
-    if (musicBtn && musicBtn.contains(event.target)) return;
+    if (musicBtn && event.target && (event.target === musicBtn || musicBtn.contains(event.target))) return;
+    if (event.type === "wheel" && navigator.userActivation && !navigator.userActivation.isActive) return;
     disarmGesture();
-    if (!userPaused && audio && audio.paused) tryPlayMusic();
+    if (userPaused || !audio) return;
+    const wasMuted = audio.muted || mutedAutoplay;
+    audio.muted = false;
+    mutedAutoplay = false;
+    seekToStart(wasMuted);
+    let p;
+    try {
+      p = audio.play();
+    } catch (_) {}
+    if (p && p.catch) p.catch(() => setMusicUI(false));
+    if (!audio.paused) setMusicUI(true);
   }
 
   function armGesture() {
     if (gestureArmed || !audio) return;
     gestureArmed = true;
-    document.addEventListener("pointerdown", onFirstGesture, true);
-    document.addEventListener("keydown", onFirstGesture, true);
+    GESTURE_EVENTS.forEach((type) => {
+      document.addEventListener(type, onFirstGesture, { capture: true, passive: true });
+    });
+  }
+
+  async function attemptAutoplay() {
+    if (!audio || userPaused) return;
+    audio.muted = false;
+    seekToStart(true);
+    try {
+      await audio.play();
+      mutedAutoplay = false;
+      disarmGesture();
+      setMusicUI(!audio.paused && !audio.muted);
+    } catch (_) {
+      /* اگر مرورگر پخش با صدا را بلاک کرد، بی‌صدا ادامه می‌دهیم تا با اولین لمس/اسکرول صدا بی‌درنگ روشن شود */
+      try {
+        audio.muted = true;
+        await audio.play();
+        mutedAutoplay = true;
+        setMusicUI(false);
+        armGesture();
+      } catch (_) {
+        audio.muted = false;
+        mutedAutoplay = false;
+        setMusicUI(false);
+        armGesture();
+      }
+    }
   }
 
   if (audio) {
     audio.addEventListener("loadedmetadata", () => {
       if (audio.currentTime < START_AT) seekToStart(true);
     });
-    audio.addEventListener("play", () => {
+    audio.addEventListener("playing", () => {
       seekToStart(false);
-      setMusicUI(true);
+      if (!audio.muted) setMusicUI(true);
+    });
+    audio.addEventListener("play", () => {
+      if (!audio.muted) seekToStart(false);
     });
     audio.addEventListener("pause", () => setMusicUI(false));
     audio.addEventListener("error", () => setMusicUI(false));
@@ -104,13 +140,27 @@
         audio.currentTime = START_AT;
       } catch (_) {}
       if (!userPaused) {
-        audio.play().catch(() => setMusicUI(false));
+        const p = audio.play();
+        if (p && p.catch) p.catch(() => setMusicUI(false));
       }
     });
 
     if (musicBtn) {
       musicBtn.addEventListener("click", async () => {
-        if (!audio.paused) {
+        if (userPaused) {
+          userPaused = false;
+          disarmGesture();
+          audio.muted = false;
+          mutedAutoplay = false;
+          seekToStart(false);
+          try {
+            await audio.play();
+          } catch (_) {
+            toast("پخش موسیقی ممکن نشد؛ دوباره تلاش کنید.");
+          }
+          return;
+        }
+        if (!audio.paused && !audio.muted) {
           userPaused = true;
           disarmGesture();
           audio.pause();
@@ -118,19 +168,21 @@
         }
         userPaused = false;
         disarmGesture();
-        const ok = await tryPlayMusic();
-        if (!ok) toast("پخش موسیقی ممکن نشد؛ دوباره تلاش کنید.");
+        audio.muted = false;
+        mutedAutoplay = false;
+        seekToStart(false);
+        try {
+          await audio.play();
+        } catch (_) {
+          toast("پخش موسیقی ممکن نشد؛ دوباره تلاش کنید.");
+        }
       });
     }
 
-    /* تلاش برای پخش خودکار؛ اگر مرورگر اجازه نداد، اولین لمس/کلیک شروعش می‌کند */
-    const bootMusic = async () => {
-      seekToStart(true);
-      const ok = await tryPlayMusic();
-      if (!ok) armGesture();
-    };
-    if (audio.readyState >= 1) bootMusic();
-    else audio.addEventListener("loadedmetadata", bootMusic, { once: true });
+    attemptAutoplay();
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && audio.paused && !userPaused) attemptAutoplay();
+    });
   }
 
   /* ============================================================
@@ -592,7 +644,7 @@
   function ensureFonts() {
     if (!document.fonts || !document.fonts.load) return Promise.resolve();
     if (!fontsPromise) {
-      const sample = "مسعود حانیه ۹ دی ۱۴۰۵";
+      const sample = "حانیه مسعود ۹ دی ۱۴۰۵";
       fontsPromise = Promise.all([
         document.fonts.load('300 30px "Vazirmatn"', sample),
         document.fonts.load('400 30px "Vazirmatn"', sample),
@@ -745,7 +797,7 @@
 
     const cx = CARD.w / 2;
 
-    const names = "مسعود و حانیه";
+    const names = "حانیه و مسعود";
     ctx.fillStyle = "#1c1a18";
     fitFont(ctx, names, 700, 68, 48, 900);
     ctx.fillText(names, cx, 1086);
@@ -880,7 +932,7 @@
       sendBtn.classList.remove("is-loading");
       sendBtn.disabled = false;
     }
-    if (sendLabel) sendLabel.textContent = "ارسال برای مسعود و حانیه";
+    if (sendLabel) sendLabel.textContent = "ارسال برای حانیه و مسعود";
     [guestName, guestNote, retakeBtn, downloadBtn].forEach((el) => {
       if (el) el.disabled = false;
     });
@@ -923,7 +975,7 @@
           sentTitle.focus({ preventScroll: true });
         } catch (_) {}
       }
-      toast("یادگاری‌تان برای مسعود و حانیه فرستاده شد.");
+      toast("یادگاری‌تان برای حانیه و مسعود فرستاده شد.");
     } else {
       state = "result";
       endSendingUI();
@@ -983,7 +1035,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "yadgari-masoud-hanieh.jpg";
+      a.download = "yadgari-hanieh-masoud.jpg";
       a.rel = "noopener";
       document.body.appendChild(a);
       a.click();

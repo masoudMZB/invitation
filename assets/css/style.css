@@ -1,5 +1,5 @@
 /* ============================================================
-   دعوت‌نامهٔ عقد مسعود و حانیه — گل‌های آبرنگی
+   دعوت‌نامهٔ عقد حانیه و مسعود — گل‌های آبرنگی
    صفحهٔ ۱: کارت دعوت | صفحهٔ ۲: قاب عکس یادگاری
    ============================================================ */
 
@@ -430,8 +430,39 @@ button {
   color: var(--rose);
 }
 
+.invite__rsvp {
+  display: inline-block;
+  max-width: 100%;
+  margin: 2.2cqw 0 0;
+  padding: 0.44em 1.05em 0.48em;
+  border: 1px solid rgba(158, 88, 108, 0.26);
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.68);
+  color: var(--ink-soft);
+  font-size: clamp(10.5px, 2.52cqw, 12.5px);
+  font-weight: 400;
+  line-height: 1.72;
+  text-align: center;
+  box-shadow:
+    0 8px 16px -14px rgba(60, 44, 32, 0.38),
+    0 1px 0 rgba(255, 255, 255, 0.72) inset;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.invite__rsvp::before {
+  content: "";
+  display: inline-block;
+  width: 0.46em;
+  height: 0.46em;
+  margin-inline-end: 0.5em;
+  border-radius: 50%;
+  background: var(--rose);
+  box-shadow: 0 0 0 3px rgba(192, 122, 140, 0.16);
+  vertical-align: middle;
+}
+
 .invite__spacer {
-  flex: 0 0 11cqw;
+  flex: 0 0 10.5cqw;
   width: 100%;
 }
 
@@ -510,6 +541,117 @@ button {
 }
 .corner-action:active .corner-action__disc {
   transform: translateY(-1px) scale(0.96);
+}
+
+/* دکمهٔ مسیریابی: رنگی و با پالس برای جلب توجه */
+.corner-action--route .corner-action__disc {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  border-color: rgba(255, 255, 255, 0.62);
+  background: linear-gradient(145deg, #c47d90 0%, #9e586c 62%, #8d485c 100%);
+  color: #fffdf9;
+  box-shadow:
+    0 14px 24px -12px rgba(140, 72, 91, 0.62),
+    0 1px 0 rgba(255, 255, 255, 0.38) inset;
+}
+.corner-action--route .corner-action__disc svg {
+  position: relative;
+  z-index: 2;
+}
+.corner-action--route .corner-action__disc::before,
+.corner-action--route .corner-action__disc::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 0;
+  border: 2px solid rgba(192, 122, 140, 0.72);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: routePulse 2.6s cubic-bezier(0.2, 0.62, 0.3, 1) infinite;
+}
+.corner-action--route .corner-action__disc::after {
+  border-color: rgba(158, 88, 108, 0.55);
+  animation-delay: 1.3s;
+}
+@keyframes routePulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  65% {
+    transform: scale(1.82);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.82);
+    opacity: 0;
+  }
+}
+.corner-action--route .corner-action__label {
+  position: relative;
+  z-index: 2;
+  color: var(--rose-deep);
+  font-weight: 600;
+  text-shadow:
+    0 1px 0 rgba(255, 253, 249, 0.88),
+    0 0 8px rgba(250, 248, 244, 0.9);
+}
+.corner-action--route:hover .corner-action__disc {
+  transform: translateY(-3px) scale(1.04);
+  border-color: rgba(255, 255, 255, 0.85);
+  background: linear-gradient(145deg, #cd8799 0%, #a86175 62%, #965066 100%);
+  color: #fff;
+  box-shadow:
+    0 18px 26px -12px rgba(140, 72, 91, 0.68),
+    0 1px 0 rgba(255, 255, 255, 0.42) inset;
+}
+.corner-action--route:hover .corner-action__label {
+  color: #8b475a;
+}
+.corner-action--route:active .corner-action__disc {
+  transform: translateY(-1px) scale(0.97);
+}
+
+/* صفحه‌های خیلی باریک (مثل ۳۲۰px): فشرده‌تر تا یادداشت با دکمه‌ها تداخل نکند */
+@container (max-width: 320px) {
+  .invite-card__inner {
+    padding: 8.4cqw 6.5cqw 5.8cqw;
+  }
+  .invite__name {
+    font-size: clamp(36px, 13.6cqw, 44px);
+  }
+  .invite__and {
+    margin: 1.8cqw 0 1.3cqw;
+    font-size: clamp(13px, 4.4cqw, 17px);
+  }
+  .flourish {
+    width: 39cqw;
+    margin: 1.8cqw 0 2.2cqw;
+  }
+  .invite__venue {
+    margin-top: 2.1cqw;
+  }
+  .invite__rsvp {
+    margin-top: 1.7cqw;
+    padding: 0.36em 0.85em 0.4em;
+    font-size: 10px;
+    line-height: 1.62;
+  }
+  .invite__spacer {
+    flex-basis: 11.5cqw;
+  }
+  .corner-action {
+    bottom: 4.8cqw;
+    gap: 1.2cqw;
+  }
+  .corner-action--route {
+    left: 4.8cqw;
+  }
+  .corner-action--photo {
+    right: 4.8cqw;
+  }
 }
 
 /* ============================================================
