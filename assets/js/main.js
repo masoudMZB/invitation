@@ -13,9 +13,6 @@
   const CONFIG = {
     musicStart: 20,
     musicVolume: 0.55,
-    uploadUrl: "https://formsubmit.co/ajax/825ca1ac930efc09294ac64dbf5be168",
-    pageUrl: "https://masoudmzb.github.io/invitation/",
-    subject: "عکس یادگاری تازه برای مسعود و حانیه",
     font: "Vazirmatn, sans-serif",
   };
 
@@ -200,8 +197,6 @@
   /* ============================================================
      قاب عکس یادگاری
      ============================================================ */
-  const UPLOAD_URL = CONFIG.uploadUrl;
-
   const booth = $("#booth");
   const panels = {
     idle: $("#idlePanel"),
@@ -241,6 +236,13 @@
   const galleryInput = $("#galleryInput");
   const phoneCamInput = $("#phoneCamInput");
 
+  const uploadForm = $("#uploadForm");
+  const uploadSink = $("#uploadSink");
+  const uploadName = $("#uploadName");
+  const uploadMessage = $("#uploadMessage");
+  const uploadNext = $("#uploadNext");
+  const photoFile = $("#photoFile");
+
   const gallerySupported = "createObjectURL" in URL;
 
   let state = "idle"; // idle | live | arming | result | sending | sent
@@ -253,6 +255,11 @@
   let composeSeq = 0;
   let composeTimer = null;
   let photoInView = true;
+  let pendingSend = false;
+  let sendToken = "";
+  let sendPollTimer = null;
+  let sendFallbackTimer = null;
+  let sendBlob = null;
 
   /* ---------- وضعیت رابط ---------- */
   function panelForState(s) {
@@ -824,6 +831,8 @@
   function resetBooth() {
     stopStream();
     clearTimeout(composeTimer);
+    if (pendingSend) cancelPendingSend();
+    sendBlob = null;
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl);
       previewUrl = null;
@@ -874,50 +883,35 @@
     });
   }
 
-  async function sendPhoto() {
-    if (state === "sending" || state === "sent" || !sourcePhoto) return;
-    beginSendingUI();
+  function cancelPendingSend() {
+    pendingSend = false;
+    clearInterval(sendPollTimer);
+    clearTimeout(sendFallbackTimer);
+    sendPollTimer = null;
+    sendFallbackTimer = null;
+  }
+
+  function sinkHref() {
+    if (!uploadSink) return "";
     try {
-      const blob = await composeBlob();
-      if (!blob) throw new Error("no-image");
+      return uploadSink.contentWindow.location.href || "";
+    } catch (_) {
+      return "";
+    }
+  }
 
-      const name = (guestName && guestName.value ? guestName.value : "").trim() || "یک مهمان";
-      const note = (guestNote && guestNote.value ? guestNote.value : "").trim();
-      const fd = new FormData();
-      fd.append("name", name);
-      fd.append("message", note || "—");
-      fd.append("_subject", CONFIG.subject);
-      fd.append("_template", "table");
-      fd.append("_captcha", "false");
-      fd.append("_url", CONFIG.pageUrl);
-      const safe = name
-        .replace(/[^\p{L}\p{N}]+/gu, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 28) || "guest";
-      fd.append("photo", blob, `yadgari-${safe}.jpg`);
+  function checkSinkSuccess() {
+    if (!pendingSend || !sendToken) return;
+    const href = sinkHref();
+    if (href && href.includes("t=" + sendToken)) finishSend(true);
+  }
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 45000);
-      let res;
-      try {
-        res = await fetch(UPLOAD_URL, {
-          method: "POST",
-          body: fd,
-          headers: { Accept: "application/json" },
-          signal: controller.signal,
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-
-      let data = null;
-      try {
-        data = await res.json();
-      } catch (_) {}
-      const ok = res.ok && data && (data.success === true || data.success === "true");
-      if (!ok) throw new Error((data && data.message) || "upload-failed");
-
-      showPreviewFromBlob(blob);
+  function finishSend(ok, reason) {
+    if (!pendingSend) return;
+    cancelPendingSend();
+    if (ok) {
+      if (sendBlob) showPreviewFromBlob(sendBlob);
+      hideFormMsg();
       state = "sent";
       endSendingUI();
       renderState();
@@ -927,16 +921,54 @@
         } catch (_) {}
       }
       toast("یادگاری‌تان برای مسعود و حانیه فرستاده شد.");
-    } catch (err) {
+    } else {
       state = "result";
       endSendingUI();
       renderState();
-      const aborted = err && err.name === "AbortError";
       showFormMsg(
-        aborted
+        reason === "timeout"
           ? "ارسال طول کشید؛ اتصال اینترنت را بررسی کنید و دوباره تلاش کنید."
           : "ارسال نشد؛ اتصال اینترنت را بررسی کنید و دوباره بزنید. می‌توانید عکس را دانلود هم بکنید."
       );
+    }
+  }
+
+  async function sendPhoto() {
+    if (state === "sending" || state === "sent" || !sourcePhoto || pendingSend) return;
+    beginSendingUI();
+    try {
+      const blob = await composeBlob();
+      if (!blob) throw new Error("no-image");
+      if (!uploadForm || !uploadSink || !photoFile) throw new Error("no-form");
+      if (typeof DataTransfer === "undefined") throw new Error("no-datatransfer");
+
+      const name = (guestName && guestName.value ? guestName.value : "").trim() || "یک مهمان";
+      const note = (guestNote && guestNote.value ? guestNote.value : "").trim();
+
+      sendToken = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+      if (uploadName) uploadName.value = name;
+      if (uploadMessage) uploadMessage.value = note || "—";
+      if (uploadNext) uploadNext.value = new URL("thanks.html?photo=sent&t=" + sendToken, location.href).href;
+
+      const dt = new DataTransfer();
+      dt.items.add(new File([blob], `yadgari-${sendToken}.jpg`, { type: "image/jpeg" }));
+      photoFile.files = dt.files;
+
+      sendBlob = blob;
+      pendingSend = true;
+      uploadForm.submit();
+
+      sendPollTimer = setInterval(checkSinkSuccess, 350);
+      sendFallbackTimer = setTimeout(() => {
+        if (pendingSend) finishSend(false, "timeout");
+      }, 30000);
+    } catch (_) {
+      if (pendingSend) cancelPendingSend();
+      state = "result";
+      endSendingUI();
+      renderState();
+      showFormMsg("ارسال نشد؛ لطفاً دوباره تلاش کنید. می‌توانید عکس را دانلود هم بکنید.");
     }
   }
 
@@ -990,6 +1022,14 @@
 
   if (guestName) guestName.addEventListener("input", scheduleCompose);
   if (guestNote) guestNote.addEventListener("input", scheduleCompose);
+  if (uploadSink) uploadSink.addEventListener("load", checkSinkSuccess);
+  window.addEventListener("message", (event) => {
+    if (!pendingSend || event.origin !== location.origin) return;
+    const data = event.data;
+    if (data && data.type === "guest-photo-sent" && (!data.token || data.token === sendToken)) {
+      finishSend(true);
+    }
+  });
   if (sendBtn) sendBtn.addEventListener("click", sendPhoto);
   if (retakeBtn) retakeBtn.addEventListener("click", retake);
   if (againBtn) againBtn.addEventListener("click", retake);

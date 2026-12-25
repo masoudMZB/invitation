@@ -255,6 +255,20 @@
   <input type="file" id="galleryInput" accept="image/*" hidden>
   <input type="file" id="phoneCamInput" accept="image/*" capture="user" hidden>
 
+  <!-- فرم ارسال عکس به ایمیل مسعود و حانیه (FormSubmit) -->
+  <form id="uploadForm" action="https://formsubmit.co/825ca1ac930efc09294ac64dbf5be168" method="POST" enctype="multipart/form-data" target="uploadSink" hidden aria-hidden="true">
+    <input type="hidden" name="_subject" value="عکس یادگاری تازه برای مسعود و حانیه">
+    <input type="hidden" name="_template" value="table">
+    <input type="hidden" name="_captcha" value="false">
+    <input type="hidden" name="_url" value="https://masoudmzb.github.io/invitation/">
+    <input type="hidden" name="_next" id="uploadNext" value="https://masoudmzb.github.io/invitation/thanks.html?photo=sent">
+    <input type="text" name="_honey" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;pointer-events:none">
+    <input type="hidden" name="name" id="uploadName">
+    <input type="hidden" name="message" id="uploadMessage">
+    <input type="file" name="photo" id="photoFile" accept="image/jpeg">
+  </form>
+  <iframe name="uploadSink" id="uploadSink" title="ارسال عکس" hidden></iframe>
+
   <audio id="bgm" src="assets/music/invitation.mp3" preload="auto"></audio>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -265,6 +279,6 @@
     </div>
   </noscript>
 
-  <script src="assets/js/main.js?v=9"></script>
+  <script src="assets/js/main.js?v=10"></script>
 </body>
 </html>

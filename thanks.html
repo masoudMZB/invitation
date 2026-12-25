@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>سپاس!</title>
+</head>
+<body>
+  <script>
+    try {
+      if (window.parent && window.parent !== window) {
+        var params = new URLSearchParams(location.search);
+        window.parent.postMessage({ type: "guest-photo-sent", token: params.get("t") || "" }, location.origin);
+      }
+    } catch (_) {}
+  </script>
+</body>
+</html>
