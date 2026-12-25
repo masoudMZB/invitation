@@ -1,628 +1,1043 @@
 /* ============================================================
-   دعوت‌نامه عقد — مسعود و حانیه
-   منطق تعامل، انیمیشن و داده‌ها
+   دعوت‌نامهٔ عقد مسعود و حانیه
+   صفحهٔ ۱: کارت دعوت | صفحهٔ ۲: قاب عکس یادگاری
    ============================================================ */
 (() => {
   "use strict";
 
-  /* ---------- تنظیمات (اینجا را ویرایش کنید) ---------- */
-  const CONFIG = {
-    weddingISO: "2026-12-30T18:00:00+03:30",
-    weddingEndISO: "2026-12-30T23:30:00+03:30",
-    venueName: "تالار",
-    address: "تهران، آدرس دقیق تالار",
-    mapsQuery: "تهران",
-    rsvpPhone: "", // مثال: 989121234567
-    music: "assets/music/invitation.mp3",
-    couple: "مسعود و حانیه",
-    storageKey: "rsvp:masoud-hanieh"
-  };
-
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  const FA = "۰۱۲۳۴۵۶۷۸۹";
-  const toFa = (value) => String(value).replace(/\d/g, (d) => FA[+d]);
-  const pad2 = (n) => String(n).padStart(2, "0");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const body = document.body;
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  /* ---------- TOAST ---------- */
+  const CONFIG = {
+    musicStart: 20,
+    musicVolume: 0.55,
+    uploadUrl: "https://formsubmit.co/ajax/825ca1ac930efc09294ac64dbf5be168",
+    pageUrl: "https://masoudmzb.github.io/invitation/",
+    subject: "عکس یادگاری تازه برای مسعود و حانیه",
+    font: "Vazirmatn, sans-serif",
+  };
+
+  /* ---------- توست ---------- */
   let toastTimer = null;
-  function toast(message) {
+  function toast(message, ms = 3000) {
     const el = $("#toast");
     if (!el) return;
     el.textContent = message;
     el.classList.add("is-on");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("is-on"), 3200);
+    toastTimer = setTimeout(() => el.classList.remove("is-on"), ms);
   }
 
-  /* ---------- MUSIC ---------- */
-  let padCtx = null;
-  let pad = null;
-
-  function unlockAudio() {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!padCtx) padCtx = new AC();
-    if (padCtx.state === "suspended") padCtx.resume().catch(() => {});
-  }
-
-  function createPad() {
-    const ctx = padCtx;
-    if (!ctx) return null;
-
-    const master = ctx.createGain();
-    master.gain.value = 0;
-
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -22;
-    comp.knee.value = 24;
-    comp.ratio.value = 4;
-    comp.attack.value = .02;
-    comp.release.value = .6;
-    master.connect(comp);
-    comp.connect(ctx.destination);
-
-    const delay = ctx.createDelay(2);
-    delay.delayTime.value = .46;
-    const feedback = ctx.createGain();
-    feedback.gain.value = .3;
-    const wet = ctx.createGain();
-    wet.gain.value = .34;
-    delay.connect(feedback);
-    feedback.connect(delay);
-    delay.connect(wet);
-    wet.connect(master);
-
-    const droneFilter = ctx.createBiquadFilter();
-    droneFilter.type = "lowpass";
-    droneFilter.frequency.value = 380;
-    droneFilter.Q.value = .5;
-
-    const droneGain = ctx.createGain();
-    droneGain.gain.value = .05;
-    droneFilter.connect(droneGain);
-    droneGain.connect(master);
-    droneGain.connect(delay);
-
-    [73.42, 146.83, 220].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      osc.type = i === 0 ? "sine" : "triangle";
-      osc.frequency.value = freq;
-      osc.detune.value = i === 1 ? 4 : i === 2 ? -5 : 0;
-      const gain = ctx.createGain();
-      gain.gain.value = [.9, .32, .16][i];
-      osc.connect(gain);
-      gain.connect(droneFilter);
-      osc.start();
-    });
-
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = .05;
-    const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 120;
-    lfo.connect(lfoGain);
-    lfoGain.connect(droneFilter.frequency);
-    lfo.start();
-
-    const scale = [293.66, 311.13, 349.23, 392, 440, 466.16, 523.25, 587.33];
-    let step = 3;
-    let timer = null;
-    let stopped = true;
-
-    function pluck() {
-      if (stopped) return;
-      const t = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const filter = ctx.createBiquadFilter();
-      osc.type = "triangle";
-      osc.frequency.value = scale[step % scale.length] * (Math.random() > .82 ? 2 : 1);
-      osc.detune.value = (Math.random() - .5) * 8;
-      filter.type = "lowpass";
-      filter.frequency.value = 1400;
-      gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(.13, t + .025);
-      gain.gain.exponentialRampToValueAtTime(.0001, t + 3.4);
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(master);
-      gain.connect(delay);
-      osc.start(t);
-      osc.stop(t + 3.5);
-      step += [1, 1, 2, -1, -2][Math.floor(Math.random() * 5)];
-      timer = setTimeout(pluck, 2900 + Math.random() * 2200);
-    }
-
-    return {
-      start() {
-        if (!stopped) return;
-        stopped = false;
-        if (ctx.state === "suspended") ctx.resume().catch(() => {});
-        const t = ctx.currentTime;
-        master.gain.cancelScheduledValues(t);
-        master.gain.setValueAtTime(Math.max(master.gain.value, .0001), t);
-        master.gain.linearRampToValueAtTime(.62, t + 2.2);
-        pluck();
-      },
-      stop() {
-        stopped = true;
-        clearTimeout(timer);
-        const t = ctx.currentTime;
-        master.gain.cancelScheduledValues(t);
-        master.gain.setValueAtTime(Math.max(master.gain.value, .0001), t);
-        master.gain.linearRampToValueAtTime(0, t + .9);
-      }
-    };
-  }
-
+  /* ============================================================
+     موسیقی — از ثانیهٔ ۲۰ فایل، با تکرار همان بخش
+     ============================================================ */
   const audio = $("#bgm");
-  const Music = {
-    playing: false,
-    usingPad: false,
-    async start() {
-      if (this.playing) return;
-      if (audio && CONFIG.music) {
-        if (!audio.getAttribute("src")) audio.setAttribute("src", CONFIG.music);
-        try {
-          audio.volume = .55;
-          await audio.play();
-          this.playing = true;
-          this.usingPad = false;
-          updateMusicUI();
-          return;
-        } catch (_) {
-          /* فایل موزیک موجود نیست؛ فالبک محیطی */
-        }
-      }
-      this.startPad();
-    },
-    startPad() {
-      if (!pad) pad = createPad();
-      if (pad) pad.start();
-      this.playing = true;
-      this.usingPad = true;
-      updateMusicUI();
-    },
-    stop() {
-      if (audio && !audio.paused) audio.pause();
-      if (pad) pad.stop();
-      this.playing = false;
-      updateMusicUI();
-    },
-    toggle() {
-      if (this.playing) this.stop();
-      else this.start();
-    }
-  };
+  const musicBtn = $("#musicBtn");
+  const START_AT = CONFIG.musicStart;
+  let userPaused = false;
+  let gestureArmed = false;
 
-  function updateMusicUI() {
-    const btn = $("#musicBtn");
-    if (!btn) return;
-    btn.classList.toggle("is-playing", Music.playing);
-    btn.setAttribute("aria-pressed", String(Music.playing));
-    btn.setAttribute("aria-label", Music.playing ? "توقف موسیقی" : "پخش موسیقی");
+  if (audio) audio.volume = CONFIG.musicVolume;
+
+  function setMusicUI(playing) {
+    if (!musicBtn) return;
+    musicBtn.classList.toggle("is-playing", playing);
+    musicBtn.setAttribute("aria-pressed", String(playing));
+    musicBtn.setAttribute("aria-label", playing ? "توقف موسیقی" : "پخش موسیقی");
+    musicBtn.title = playing ? "توقف موسیقی" : "پخش موسیقی";
   }
 
-  /* ---------- DUST PARTICLES ---------- */
-  let dustStarted = false;
-  function initDust() {
-    if (dustStarted) return;
-    const canvas = $("#dust");
-    if (!canvas) return;
-    dustStarted = true;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let width = 0;
-    let height = 0;
-    let particles = [];
-    let active = true;
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = rect.width;
-      height = rect.height;
-      canvas.width = Math.max(1, Math.round(width * dpr));
-      canvas.height = Math.max(1, Math.round(height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const count = Math.round(Math.min(85, (width * height) / 17000));
-      particles = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        r: Math.random() * 1.4 + .3,
-        vy: -(Math.random() * .28 + .05),
-        vx: (Math.random() - .5) * .12,
-        a: Math.random() * .34 + .1,
-        tw: Math.random() * Math.PI * 2
-      }));
-    };
-
-    const draw = (time = 0) => {
-      ctx.clearRect(0, 0, width, height);
-      for (const p of particles) {
-        p.x += p.vx + Math.sin(time * .0006 + p.tw) * .06;
-        p.y += p.vy;
-        if (p.y < -4) { p.y = height + 4; p.x = Math.random() * width; }
-        if (p.x < -4) p.x = width + 4;
-        if (p.x > width + 4) p.x = -4;
-        ctx.globalAlpha = p.a * (.58 + .42 * Math.sin(time * .001 + p.tw));
-        ctx.fillStyle = "#e3c778";
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    };
-
-    resize();
-
-    if (reduced) {
-      draw(0);
-      return;
+  function seekToStart(force) {
+    if (!audio || audio.readyState < 1) return;
+    const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : START_AT + 1;
+    const target = Math.min(START_AT, Math.max(0, dur - 1));
+    if (force || audio.currentTime < target - 0.35) {
+      try {
+        audio.currentTime = target;
+      } catch (_) {}
     }
-
-    window.addEventListener("resize", resize, { passive: true });
-
-    const hero = $(".hero");
-    if (hero && "IntersectionObserver" in window) {
-      new IntersectionObserver(([entry]) => {
-        active = entry.isIntersecting;
-      }, { threshold: 0 }).observe(hero);
-    }
-
-    const loop = (time) => {
-      if (active) draw(time);
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
   }
 
-  /* ---------- REVEAL ON SCROLL ---------- */
-  let revealIO = null;
-  function initReveal() {
-    if (revealIO || !("IntersectionObserver" in window)) {
-      $$(".reveal").forEach((el) => el.classList.add("in-view"));
-      return;
-    }
-    revealIO = new IntersectionObserver((entries, observer) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add("in-view");
-        observer.unobserve(entry.target);
-      });
-    }, { threshold: .12, rootMargin: "0px 0px -8% 0px" });
-    $$(".reveal").forEach((el) => revealIO.observe(el));
-  }
-
-  /* ---------- COUNTDOWN ---------- */
-  let countdownTimer = null;
-  function initCountdown() {
-    if (countdownTimer) return;
-    const target = new Date(CONFIG.weddingISO).getTime();
-    const els = {
-      d: $("#cd-d"), h: $("#cd-h"), m: $("#cd-m"), s: $("#cd-s")
-    };
-
-    function set(el, text) {
-      if (!el || el.textContent === text) return;
-      el.textContent = text;
-      el.classList.remove("is-tick");
-      void el.offsetWidth;
-      el.classList.add("is-tick");
-    }
-
-    function tick() {
-      let diff = target - Date.now();
-      if (diff < 0) diff = 0;
-      const days = Math.floor(diff / 86400000);
-      const hours = Math.floor(diff / 3600000) % 24;
-      const minutes = Math.floor(diff / 60000) % 60;
-      const seconds = Math.floor(diff / 1000) % 60;
-      set(els.d, toFa(days));
-      set(els.h, toFa(pad2(hours)));
-      set(els.m, toFa(pad2(minutes)));
-      set(els.s, toFa(pad2(seconds)));
-    }
-
-    tick();
-    countdownTimer = setInterval(tick, 1000);
-  }
-
-  /* ---------- VENUE + GUEST ---------- */
-  function initContent() {
-    const venueName = $("#venueName");
-    const venueAddress = $("#venueAddress");
-    const cardVenue = $("#cardVenue");
-    const query = CONFIG.mapsQuery || CONFIG.address;
-
-    if (venueName) venueName.textContent = CONFIG.venueName;
-    if (venueAddress) venueAddress.textContent = CONFIG.address;
-    if (cardVenue) cardVenue.textContent = CONFIG.venueName;
-
-    const gmap = $("#gmapLink");
-    if (gmap) gmap.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
-
-    const neshan = $("#neshanLink");
-    if (neshan) neshan.href = "https://neshan.org/maps/search/" + encodeURIComponent(query);
-
-    const guestLine = $("#guestLine");
-    const nameInput = $("#rsvpName");
-    let guest = "";
-
+  async function tryPlayMusic() {
+    if (!audio) return false;
+    seekToStart(false);
     try {
-      guest = (new URLSearchParams(window.location.search).get("to") || "").trim().replace(/\s+/g, " ").slice(0, 60);
-    } catch (_) { /* ignore */ }
-
-    if (guest) {
-      if (guestLine) guestLine.textContent = "مهمان گرامی، " + guest;
-      if (nameInput) nameInput.value = guest;
-    }
-
-    try {
-      const saved = JSON.parse(localStorage.getItem(CONFIG.storageKey) || "null");
-      if (saved && saved.name) {
-        if (nameInput && !nameInput.value) nameInput.value = saved.name;
-        const form = $("#rsvpForm");
-        if (form) {
-          const guests = form.querySelector('[name="guests"]');
-          const note = form.querySelector('[name="note"]');
-          const attend = form.querySelector(`[name="attend"][value="${saved.attend === "no" ? "no" : "yes"}"]`);
-          if (guests && saved.guests) guests.value = saved.guests;
-          if (note && saved.note) note.value = saved.note;
-          if (attend) attend.checked = true;
-        }
-      }
-    } catch (_) { /* ignore */ }
-  }
-
-  /* ---------- COPY ---------- */
-  async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
+      await audio.play();
       return true;
     } catch (_) {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.setAttribute("readonly", "");
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      let ok = false;
-      try { ok = document.execCommand("copy"); } catch (_) { /* ignore */ }
-      ta.remove();
-      return ok;
+      setMusicUI(false);
+      return false;
     }
   }
 
-  /* ---------- ICS ---------- */
-  function icsDate(date) {
-    return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  }
-  function downloadICS() {
-    const start = new Date(CONFIG.weddingISO);
-    const end = new Date(CONFIG.weddingEndISO);
-    const lines = [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//Masoud & Hanieh//Wedding Invitation//FA",
-      "CALSCALE:GREGORIAN",
-      "METHOD:PUBLISH",
-      "BEGIN:VEVENT",
-      "UID:" + Date.now() + "@masoudmzb.github.io",
-      "DTSTAMP:" + icsDate(new Date()),
-      "DTSTART:" + icsDate(start),
-      "DTEND:" + icsDate(end),
-      "SUMMARY:عقد " + CONFIG.couple,
-      "LOCATION:" + CONFIG.address.replace(/([,;])/g, "\\$1"),
-      "DESCRIPTION:با شوق و احترام، منتظر حضور شما هستیم.",
-      "END:VEVENT",
-      "END:VCALENDAR"
-    ];
-    const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "masoud-hanieh.ics";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    toast("فایل تقویم آماده شد");
+  function disarmGesture() {
+    gestureArmed = false;
+    document.removeEventListener("pointerdown", onFirstGesture, true);
+    document.removeEventListener("keydown", onFirstGesture, true);
   }
 
-  /* ---------- RSVP ---------- */
-  function initRSVP() {
-    const form = $("#rsvpForm");
-    const success = $("#rsvpSuccess");
-    const waLink = $("#waLink");
-    const edit = $("#rsvpEdit");
-    if (!form || !success) return;
+  function onFirstGesture(event) {
+    if (!gestureArmed) return;
+    if (musicBtn && musicBtn.contains(event.target)) return;
+    disarmGesture();
+    if (!userPaused && audio && audio.paused) tryPlayMusic();
+  }
 
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const nameField = form.querySelector('[name="name"]');
-      const name = (nameField?.value || "").trim();
-      if (!name) {
-        toast("لطفاً نام و نام خانوادگی را وارد کنید");
-        nameField?.focus();
-        return;
-      }
+  function armGesture() {
+    if (gestureArmed || !audio) return;
+    gestureArmed = true;
+    document.addEventListener("pointerdown", onFirstGesture, true);
+    document.addEventListener("keydown", onFirstGesture, true);
+  }
 
-      const guestsField = form.querySelector('[name="guests"]');
-      const guests = guestsField ? guestsField.value : "۲";
-      const attendField = form.querySelector('[name="attend"]:checked');
-      const attend = attendField ? attendField.value : "yes";
-      const noteField = form.querySelector('[name="note"]');
-      const note = (noteField?.value || "").trim();
-
-      const message = [
-        "سلام " + CONFIG.couple + " 🌿",
-        "تأیید حضور در دعوت‌نامه:",
-        "نام: " + name,
-        "تعداد نفرات: " + guests,
-        "وضعیت: " + (attend === "yes" ? "با افتخار حضور دارم" : "متأسفانه نمی‌توانم بیایم"),
-        note ? "یادداشت: " + note : ""
-      ].filter(Boolean).join("\n");
-
-      const phone = String(CONFIG.rsvpPhone || "").replace(/\D/g, "");
-      if (waLink) waLink.href = "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
-
+  if (audio) {
+    audio.addEventListener("loadedmetadata", () => {
+      if (audio.currentTime < START_AT) seekToStart(true);
+    });
+    audio.addEventListener("play", () => {
+      seekToStart(false);
+      setMusicUI(true);
+    });
+    audio.addEventListener("pause", () => setMusicUI(false));
+    audio.addEventListener("error", () => setMusicUI(false));
+    audio.addEventListener("ended", () => {
       try {
-        localStorage.setItem(CONFIG.storageKey, JSON.stringify({
-          name, guests, attend, note, at: Date.now()
-        }));
-      } catch (_) { /* ignore */ }
-
-      success.hidden = false;
-      form.hidden = true;
-      success.classList.remove("is-on");
-      void success.offsetWidth;
-      success.classList.add("is-on");
-      success.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
-    });
-
-    edit?.addEventListener("click", () => {
-      success.hidden = true;
-      form.hidden = false;
-      const nameField = form.querySelector('[name="name"]');
-      nameField?.focus();
-    });
-  }
-
-  /* ---------- GATE ---------- */
-  const gate = $("#gate");
-  const openBtn = $("#openInvite");
-  let gateOpened = false;
-
-  function finishGate() {
-    if (!gate) return;
-    gate.classList.add("is-done");
-    gate.setAttribute("aria-hidden", "true");
-    body.classList.remove("is-locked");
-    body.classList.add("is-ready");
-    initReveal();
-    initCountdown();
-    initDust();
-    onScroll();
-  }
-
-  function openGate() {
-    if (gateOpened) return;
-    gateOpened = true;
-    unlockAudio();
-    Music.start();
-    if (!gate) { finishGate(); return; }
-    gate.classList.add("is-opening");
-    if (reduced) { finishGate(); return; }
-    setTimeout(() => gate.classList.add("is-open"), 240);
-    setTimeout(finishGate, 1680);
-  }
-
-  /* ---------- SCROLL / PARALLAX / PROGRESS ---------- */
-  const progressBar = $("#progressBar");
-  const parallaxEls = $$("[data-parallax]");
-  let scrollRaf = null;
-
-  function onScroll() {
-    if (scrollRaf) return;
-    scrollRaf = requestAnimationFrame(() => {
-      const y = window.scrollY || window.pageYOffset || 0;
-
-      if (!reduced && window.innerWidth > 700) {
-        parallaxEls.forEach((el) => {
-          const speed = parseFloat(el.dataset.parallax) || .15;
-          const rate = Math.min(y * speed, window.innerHeight * .3);
-          el.style.transform = "translate3d(0," + rate + "px,0)";
-        });
+        audio.currentTime = START_AT;
+      } catch (_) {}
+      if (!userPaused) {
+        audio.play().catch(() => setMusicUI(false));
       }
-
-      if (progressBar) {
-        const max = document.documentElement.scrollHeight - window.innerHeight;
-        progressBar.style.width = (max > 0 ? Math.min(100, (y / max) * 100) : 0) + "%";
-      }
-      scrollRaf = null;
     });
-  }
 
-  function initNav() {
-    const sections = $$("main section[id]");
-    const links = $$(".dot-nav a");
-    if (!sections.length || !links.length || !("IntersectionObserver" in window)) return;
-
-    const navIO = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        links.forEach((link) => {
-          link.classList.toggle("is-active", link.getAttribute("href") === "#" + entry.target.id);
-        });
+    if (musicBtn) {
+      musicBtn.addEventListener("click", async () => {
+        if (!audio.paused) {
+          userPaused = true;
+          disarmGesture();
+          audio.pause();
+          return;
+        }
+        userPaused = false;
+        disarmGesture();
+        const ok = await tryPlayMusic();
+        if (!ok) toast("پخش موسیقی ممکن نشد؛ دوباره تلاش کنید.");
       });
-    }, { rootMargin: "-42% 0px -52% 0px", threshold: 0 });
-
-    sections.forEach((section) => navIO.observe(section));
-  }
-
-  function initMusicDock() {
-    const dock = $("#musicDock");
-    const rsvp = $("#rsvp");
-    if (!dock || !rsvp || !("IntersectionObserver" in window)) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      dock.classList.toggle("is-hidden", entry.isIntersecting);
-    }, { threshold: .04 });
-    observer.observe(rsvp);
-  }
-
-  /* ---------- BOOT ---------- */
-  body.classList.add("is-locked");
-  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-  window.scrollTo(0, 0);
-
-  initContent();
-  initRSVP();
-  initNav();
-  initMusicDock();
-  window.addEventListener("scroll", onScroll, { passive: true });
-  onScroll();
-
-  openBtn?.addEventListener("click", openGate);
-
-  // اگر مرورگر کاربر انیمیشن را کم کرده، در باز کردن در هم سریع رفتار می‌کنیم.
-  // (دکمه همچنان لازم است تا موزیک با اجازه کاربر پخش شود.)
-
-  $("#icsBtn")?.addEventListener("click", downloadICS);
-
-  $("#copyAddress")?.addEventListener("click", async () => {
-    const ok = await copyText(CONFIG.address);
-    toast(ok ? "آدرس کپی شد" : "کپی نشد؛ آدرس را دستی انتخاب کنید");
-  });
-
-  $("#shareBtn")?.addEventListener("click", async () => {
-    const data = {
-      title: "دعوت‌نامه عقد " + CONFIG.couple,
-      text: "چهارشنبه ۹ دی ۱۴۰۵ — منتظرتان هستیم.",
-      url: window.location.href
-    };
-    if (navigator.share) {
-      try {
-        await navigator.share(data);
-        return;
-      } catch (err) {
-        if (err && err.name === "AbortError") return;
-      }
     }
-    const ok = await copyText(window.location.href);
-    toast(ok ? "لینک دعوت‌نامه کپی شد" : "لینک را از نوار آدرس کپی کنید");
+
+    /* تلاش برای پخش خودکار؛ اگر مرورگر اجازه نداد، اولین لمس/کلیک شروعش می‌کند */
+    const bootMusic = async () => {
+      seekToStart(true);
+      const ok = await tryPlayMusic();
+      if (!ok) armGesture();
+    };
+    if (audio.readyState >= 1) bootMusic();
+    else audio.addEventListener("loadedmetadata", bootMusic, { once: true });
+  }
+
+  /* ============================================================
+     ناوبری بین دو صفحه
+     ============================================================ */
+  const book = $("#book");
+  const sections = { invite: $("#invite"), photo: $("#photo") };
+  const dots = $$(".rail__dot");
+
+  function goTo(name, smooth = true) {
+    const target = sections[name];
+    if (!target) return;
+    target.scrollIntoView({
+      behavior: smooth && !reduced ? "smooth" : "auto",
+      block: "start",
+    });
+  }
+
+  function setActivePage(name) {
+    dots.forEach((dot) => {
+      const on = dot.dataset.goto === name;
+      dot.classList.toggle("is-active", on);
+      if (on) dot.setAttribute("aria-current", "true");
+      else dot.removeAttribute("aria-current");
+    });
+    try {
+      const nextUrl = name === "invite" ? location.pathname + location.search : "#photo";
+      if (location.hash !== (name === "invite" ? "" : "#photo")) {
+        history.replaceState(null, "", nextUrl);
+      }
+    } catch (_) {}
+  }
+
+  $$("[data-goto]").forEach((el) => {
+    el.addEventListener("click", () => goTo(el.dataset.goto));
+  });
+  dots.forEach((dot) => dot.addEventListener("click", () => goTo(dot.dataset.goto)));
+
+  if (book && "IntersectionObserver" in window) {
+    const pageObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActivePage(entry.target.id);
+        });
+      },
+      { root: book, threshold: 0.55 }
+    );
+    Object.values(sections).forEach((sec) => sec && pageObserver.observe(sec));
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const t = event.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (event.key === "ArrowDown" || event.key === "PageDown" || event.key === "End") {
+      event.preventDefault();
+      goTo("photo");
+    } else if (event.key === "ArrowUp" || event.key === "PageUp" || event.key === "Home") {
+      event.preventDefault();
+      goTo("invite");
+    }
   });
 
-  $("#musicBtn")?.addEventListener("click", () => Music.toggle());
+  /* ============================================================
+     قاب عکس یادگاری
+     ============================================================ */
+  const UPLOAD_URL = CONFIG.uploadUrl;
 
-  // اگر مرورگر کاربر reduce motion دارد، در پشت صحنه هم نمایش درست باشد.
-  if (reduced) {
-    $$(".reveal").forEach((el) => el.classList.add("in-view"));
+  const booth = $("#booth");
+  const panels = {
+    idle: $("#idlePanel"),
+    live: $("#livePanel"),
+    result: $("#resultPanel"),
+    sent: $("#sentPanel"),
+  };
+  const stageIdle = $("#stageIdle");
+  const video = $("#camera");
+  const resultImg = $("#resultImg");
+  const countdown = $("#countdown");
+  const countdownNum = $("#countdownNum");
+  const flash = $("#flash");
+
+  const startCamBtn = $("#startCamBtn");
+  const startCamLabel = $("#startCamLabel");
+  const camMsg = $("#camMsg");
+  const shutterBtn = $("#shutterBtn");
+  const flipBtn = $("#flipBtn");
+  const pickBtnIdle = $("#pickBtnIdle");
+  const pickBtnLive = $("#pickBtnLive");
+  const phoneCamBtn = $("#phoneCamBtn");
+  const closeCamBtn = $("#closeCamBtn");
+  const liveHint = $("#liveHint");
+
+  const guestName = $("#guestName");
+  const guestNote = $("#guestNote");
+  const formMsg = $("#formMsg");
+  const sendBtn = $("#sendBtn");
+  const sendLabel = $("#sendLabel");
+  const retakeBtn = $("#retakeBtn");
+  const downloadBtn = $("#downloadBtn");
+  const downloadBtnSent = $("#downloadBtnSent");
+  const againBtn = $("#againBtn");
+  const sentTitle = $("#sentTitle");
+
+  const galleryInput = $("#galleryInput");
+  const phoneCamInput = $("#phoneCamInput");
+
+  const gallerySupported = "createObjectURL" in URL;
+
+  let state = "idle"; // idle | live | arming | result | sending | sent
+  let stream = null;
+  let facingMode = "user";
+  let starting = false;
+  let counting = false;
+  let sourcePhoto = null; // canvas حاوی عکس خام
+  let previewUrl = null;
+  let composeSeq = 0;
+  let composeTimer = null;
+  let photoInView = true;
+
+  /* ---------- وضعیت رابط ---------- */
+  function panelForState(s) {
+    if (s === "live" || s === "arming") return "live";
+    if (s === "sent") return "sent";
+    if (s === "result" || s === "sending") return "result";
+    return "idle";
   }
+
+  function renderState() {
+    if (booth) booth.dataset.state = state;
+    const panel = panelForState(state);
+    if (panels.idle) panels.idle.hidden = panel !== "idle";
+    if (panels.live) panels.live.hidden = panel !== "live";
+    if (panels.result) panels.result.hidden = panel !== "result";
+    if (panels.sent) panels.sent.hidden = panel !== "sent";
+
+    const cameraPhase = state === "live" || state === "arming";
+    const resultPhase = state === "result" || state === "sending" || state === "sent";
+    if (stageIdle) stageIdle.hidden = cameraPhase || resultPhase;
+    if (video) video.hidden = !cameraPhase;
+    if (resultImg) resultImg.hidden = !resultPhase;
+  }
+
+  function showCamMsg(text) {
+    if (!camMsg) return;
+    camMsg.textContent = text;
+    camMsg.hidden = false;
+  }
+  function hideCamMsg() {
+    if (!camMsg) return;
+    camMsg.hidden = true;
+    camMsg.textContent = "";
+  }
+  function showFormMsg(text) {
+    if (!formMsg) return;
+    formMsg.textContent = text;
+    formMsg.hidden = false;
+  }
+  function hideFormMsg() {
+    if (!formMsg) return;
+    formMsg.hidden = true;
+    formMsg.textContent = "";
+  }
+
+  function resetStartBtn() {
+    if (!startCamBtn) return;
+    startCamBtn.disabled = false;
+    startCamBtn.classList.remove("is-loading");
+    if (startCamLabel) startCamLabel.textContent = "روشن کردن دوربین";
+  }
+  function setLiveControlsDisabled(disabled) {
+    if (shutterBtn) shutterBtn.disabled = disabled;
+    if (closeCamBtn) closeCamBtn.disabled = disabled;
+    if (flipBtn) flipBtn.disabled = disabled;
+    if (pickBtnLive) pickBtnLive.disabled = disabled;
+  }
+
+  /* ---------- دوربین ---------- */
+  function cameraSupported() {
+    return !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function");
+  }
+
+  function cameraErrorMessage(err) {
+    const name = err && err.name;
+    if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
+      return "اجازهٔ دسترسی به دوربین داده نشد؛ می‌توانید عکس را از گالری انتخاب کنید.";
+    }
+    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      return "دوربینی پیدا نشد؛ می‌توانید عکس را از گالری انتخاب کنید.";
+    }
+    if (name === "NotReadableError" || name === "TrackStartError") {
+      return "دوربین در دسترس نیست؛ شاید برنامهٔ دیگری از آن استفاده می‌کند.";
+    }
+    return "باز کردن دوربین ممکن نشد؛ می‌توانید عکس را از گالری انتخاب کنید.";
+  }
+
+  function stopStream() {
+    if (stream) {
+      stream.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch (_) {}
+      });
+      stream = null;
+    }
+    if (video) {
+      try {
+        video.srcObject = null;
+      } catch (_) {}
+    }
+  }
+
+  function stopCameraToIdle() {
+    stopStream();
+    if (state === "live" || state === "arming") {
+      state = "idle";
+      renderState();
+    }
+  }
+
+  async function startCamera() {
+    if (starting || counting) return;
+    hideCamMsg();
+    if (!cameraSupported()) {
+      showCamMsg("دوربین در این مرورگر در دسترس نیست؛ لطفاً عکس را از گالری انتخاب کنید.");
+      return;
+    }
+    starting = true;
+    if (startCamBtn) {
+      startCamBtn.disabled = true;
+      startCamBtn.classList.add("is-loading");
+    }
+    if (startCamLabel) startCamLabel.textContent = "در حال باز کردن دوربین…";
+    try {
+      stopStream();
+      const baseVideo = {
+        facingMode: { ideal: facingMode },
+        width: { ideal: 1280 },
+        height: { ideal: 1280 },
+      };
+      let s;
+      try {
+        s = await navigator.mediaDevices.getUserMedia({ audio: false, video: baseVideo });
+      } catch (err) {
+        const n = err && err.name;
+        if (n === "OverconstrainedError" || n === "NotFoundError" || n === "ConstraintNotSatisfiedError") {
+          s = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+        } else {
+          throw err;
+        }
+      }
+
+      if (!photoInView) {
+        s.getTracks().forEach((t) => t.stop());
+        starting = false;
+        resetStartBtn();
+        return;
+      }
+
+      stream = s;
+      if (video) {
+        video.muted = true;
+        video.srcObject = s;
+        video.classList.toggle("is-mirror", facingMode === "user");
+        try {
+          await video.play();
+        } catch (_) {}
+      }
+
+      let camCount = 0;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        camCount = devices.filter((d) => d.kind === "videoinput").length;
+      } catch (_) {}
+      if (flipBtn) flipBtn.hidden = camCount < 2;
+
+      starting = false;
+      resetStartBtn();
+      setLiveControlsDisabled(false);
+      hideCamMsg();
+      hideFormMsg();
+      state = "live";
+      renderState();
+    } catch (err) {
+      starting = false;
+      resetStartBtn();
+      stopStream();
+      state = "idle";
+      renderState();
+      showCamMsg(cameraErrorMessage(err));
+    }
+  }
+
+  async function flipCamera() {
+    if (starting || counting || state !== "live") return;
+    facingMode = facingMode === "user" ? "environment" : "user";
+    await startCamera();
+  }
+
+  /* ---------- گرفتن عکس با شمارش معکوس ---------- */
+  function animateCountNumber(num) {
+    if (!countdownNum) return;
+    countdownNum.textContent = num;
+    countdownNum.style.animation = "none";
+    void countdownNum.offsetWidth;
+    countdownNum.style.animation = "";
+  }
+
+  async function handleShutter() {
+    if (state !== "live" || counting || !stream || !video || !video.videoWidth) return;
+    counting = true;
+    state = "arming";
+    setLiveControlsDisabled(true);
+    hideCamMsg();
+    try {
+      for (const num of ["۳", "۲", "۱"]) {
+        animateCountNumber(num);
+        if (countdown) countdown.hidden = false;
+        await sleep(reduced ? 200 : 650);
+      }
+    } finally {
+      if (countdown) countdown.hidden = true;
+      counting = false;
+    }
+
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) {
+      state = "live";
+      setLiveControlsDisabled(false);
+      renderState();
+      return;
+    }
+
+    const maxSide = 1600;
+    const k = Math.min(1, maxSide / Math.max(vw, vh));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(vw * k));
+    c.height = Math.max(1, Math.round(vh * k));
+    const cx = c.getContext("2d");
+    cx.drawImage(video, 0, 0, c.width, c.height);
+    sourcePhoto = c;
+
+    stopStream();
+    if (flash) {
+      flash.classList.remove("is-flash");
+      void flash.offsetWidth;
+      flash.classList.add("is-flash");
+    }
+    if (navigator.vibrate) {
+      try {
+        navigator.vibrate(12);
+      } catch (_) {}
+    }
+    await showResult();
+  }
+
+  /* ---------- انتخاب فایل از گالری / دوربین گوشی ---------- */
+  function fileToCanvas(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        if (!img.naturalWidth || !img.naturalHeight) {
+          reject(new Error("empty-image"));
+          return;
+        }
+        const maxSide = 1800;
+        const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const cx = c.getContext("2d");
+        cx.imageSmoothingQuality = "high";
+        cx.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("decode-image"));
+      };
+      img.src = url;
+    });
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    if (!file.type || !file.type.startsWith("image/")) {
+      toast("لطفاً یک فایل تصویری انتخاب کنید.");
+      return;
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      toast("حجم عکس زیاد است؛ لطفاً عکس کوچک‌تری انتخاب کنید.");
+      return;
+    }
+    try {
+      const canvas = await fileToCanvas(file);
+      stopStream();
+      counting = false;
+      setLiveControlsDisabled(false);
+      if (countdown) countdown.hidden = true;
+      sourcePhoto = canvas;
+      hideCamMsg();
+      hideFormMsg();
+      endSendingUI();
+      await showResult();
+    } catch (_) {
+      toast("این فایل عکس خوانده نشد؛ لطفاً یک عکس JPG یا PNG انتخاب کنید.");
+    }
+  }
+
+  function pickFile(input) {
+    if (!input) return;
+    input.value = "";
+    input.click();
+  }
+
+  /* ---------- ساخت قاب یادگاری روی Canvas ---------- */
+  const CARD = { w: 1080, h: 1512 };
+  const MAT = { x: 279, y: 262, w: 522, h: 640, pad: 26, radius: 16 };
+  const PHOTO = { x: 305, y: 288, w: 470, h: 588, radius: 9 };
+
+  const composeCanvas = document.createElement("canvas");
+  composeCanvas.width = CARD.w;
+  composeCanvas.height = CARD.h;
+  const composeCtx = composeCanvas.getContext("2d");
+
+  const bgImg = new Image();
+  bgImg.decoding = "async";
+  bgImg.src = "assets/img/paper-flowers.webp";
+  let bgPromise = null;
+
+  function ensureBg() {
+    if (bgImg.complete && bgImg.naturalWidth) return Promise.resolve();
+    if (!bgPromise) {
+      bgPromise = new Promise((resolve) => {
+        bgImg.addEventListener("load", resolve, { once: true });
+        bgImg.addEventListener("error", resolve, { once: true });
+      });
+    }
+    return bgPromise;
+  }
+
+  let fontsPromise = null;
+  function ensureFonts() {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    if (!fontsPromise) {
+      const sample = "مسعود حانیه ۹ دی ۱۴۰۵";
+      fontsPromise = Promise.all([
+        document.fonts.load('300 30px "Vazirmatn"', sample),
+        document.fonts.load('400 30px "Vazirmatn"', sample),
+        document.fonts.load('500 32px "Vazirmatn"', sample),
+        document.fonts.load('600 68px "Vazirmatn"', sample),
+        document.fonts.load('700 68px "Vazirmatn"', sample),
+      ])
+        .then(() => document.fonts.ready)
+        .catch(() => {});
+    }
+    return fontsPromise;
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.arcTo(x + w, y, x + w, y + rr, rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+    ctx.lineTo(x + rr, y + h);
+    ctx.arcTo(x, y + h, x, y + h - rr, rr);
+    ctx.lineTo(x, y + rr);
+    ctx.arcTo(x, y, x + rr, y, rr);
+    ctx.closePath();
+  }
+
+  function drawCover(ctx, src, x, y, w, h) {
+    const iw = src.naturalWidth || src.videoWidth || src.width;
+    const ih = src.naturalHeight || src.videoHeight || src.height;
+    if (!iw || !ih) return;
+    const scale = Math.max(w / iw, h / ih);
+    const sw = w / scale;
+    const sh = h / scale;
+    const sx = (iw - sw) / 2;
+    const sy = (ih - sh) / 2;
+    ctx.drawImage(src, sx, sy, sw, sh, x, y, w, h);
+  }
+
+  function drawTinyFlower(ctx, cx, cy, r, petal, center) {
+    ctx.save();
+    for (let i = 0; i < 5; i++) {
+      const a = (Math.PI * 2 * i) / 5 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.ellipse(
+        cx + Math.cos(a) * r * 1.08,
+        cy + Math.sin(a) * r * 1.08,
+        r * 0.86,
+        r * 0.56,
+        a,
+        0,
+        Math.PI * 2
+      );
+      ctx.fillStyle = petal;
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
+    ctx.fillStyle = center;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function fitFont(ctx, text, weight, maxSize, minSize, maxWidth) {
+    let size = maxSize;
+    while (size > minSize) {
+      ctx.font = `${weight} ${size}px ${CONFIG.font}`;
+      if (ctx.measureText(text).width <= maxWidth) break;
+      size -= 1;
+    }
+    ctx.font = `${weight} ${size}px ${CONFIG.font}`;
+    return size;
+  }
+
+  function wrapLines(ctx, text, maxWidth, maxLines) {
+    const words = text.split(/\s+/).filter(Boolean);
+    const lines = [];
+    let idx = 0;
+    while (idx < words.length && lines.length < maxLines) {
+      let line = words[idx++];
+      while (idx < words.length) {
+        const test = line + " " + words[idx];
+        if (ctx.measureText(test).width <= maxWidth) {
+          line = test;
+          idx++;
+        } else {
+          break;
+        }
+      }
+      lines.push(line);
+    }
+    if (idx < words.length && lines.length) {
+      let last = lines[lines.length - 1];
+      while (last.length > 1 && ctx.measureText(last + "…").width > maxWidth) {
+        last = last.slice(0, -1);
+      }
+      lines[lines.length - 1] = last.trimEnd() + "…";
+    }
+    return lines;
+  }
+
+  function drawCard(ctx) {
+    ctx.save();
+    ctx.clearRect(0, 0, CARD.w, CARD.h);
+
+    if (bgImg.naturalWidth) {
+      ctx.drawImage(bgImg, 0, 0, CARD.w, CARD.h);
+    } else {
+      ctx.fillStyle = "#f6f5f3";
+      ctx.fillRect(0, 0, CARD.w, CARD.h);
+    }
+
+    /* حاشیهٔ کاغذی عکس */
+    ctx.save();
+    ctx.shadowColor = "rgba(68, 50, 36, 0.30)";
+    ctx.shadowBlur = 44;
+    ctx.shadowOffsetY = 18;
+    roundRectPath(ctx, MAT.x, MAT.y, MAT.w, MAT.h, MAT.radius);
+    ctx.fillStyle = "#fffdf9";
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundRectPath(ctx, MAT.x + 0.75, MAT.y + 0.75, MAT.w - 1.5, MAT.h - 1.5, MAT.radius);
+    ctx.strokeStyle = "rgba(70, 52, 38, 0.10)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+
+    /* خود عکس با برش ۴:۵ */
+    ctx.save();
+    roundRectPath(ctx, PHOTO.x, PHOTO.y, PHOTO.w, PHOTO.h, PHOTO.radius);
+    ctx.clip();
+    drawCover(ctx, sourcePhoto, PHOTO.x, PHOTO.y, PHOTO.w, PHOTO.h);
+    ctx.restore();
+
+    ctx.save();
+    roundRectPath(ctx, PHOTO.x + 0.5, PHOTO.y + 0.5, PHOTO.w - 1, PHOTO.h - 1, PHOTO.radius);
+    ctx.strokeStyle = "rgba(27, 25, 23, 0.12)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    /* متن‌های قاب */
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.direction = "rtl";
+
+    const cx = CARD.w / 2;
+
+    const names = "مسعود و حانیه";
+    ctx.fillStyle = "#1c1a18";
+    fitFont(ctx, names, 700, 68, 48, 900);
+    ctx.fillText(names, cx, 1086);
+
+    const oy = 1132;
+    ctx.strokeStyle = "rgba(158, 88, 108, 0.42)";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 162, oy);
+    ctx.lineTo(cx - 36, oy);
+    ctx.moveTo(cx + 36, oy);
+    ctx.lineTo(cx + 162, oy);
+    ctx.stroke();
+    drawTinyFlower(ctx, cx, oy, 6.5, "#dc9fb0", "#b9825b");
+
+    ctx.fillStyle = "#504a43";
+    ctx.font = `500 35px ${CONFIG.font}`;
+    ctx.fillText("چهارشنبه ۹ دی ۱۴۰۵", cx, 1200);
+
+    let y = 1268;
+    const gName = (guestName && guestName.value ? guestName.value : "").trim();
+    const gNote = (guestNote && guestNote.value ? guestNote.value : "").trim();
+
+    if (gName) {
+      const fromLine = "از طرفِ " + gName;
+      ctx.fillStyle = "#9e586c";
+      fitFont(ctx, fromLine, 500, 32, 23, 780);
+      ctx.fillText(fromLine, cx, y);
+      y += 64;
+    }
+
+    if (gNote) {
+      ctx.fillStyle = "#55504a";
+      ctx.font = `300 30px ${CONFIG.font}`;
+      const lines = wrapLines(ctx, "«" + gNote + "»", 840, 2);
+      lines.forEach((line, i) => ctx.fillText(line, cx, y + i * 42));
+    }
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  async function composeBlob() {
+    if (!sourcePhoto) return null;
+    await Promise.all([ensureBg(), ensureFonts()]);
+    drawCard(composeCtx);
+    return new Promise((resolve) => {
+      composeCanvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.9);
+    });
+  }
+
+  function showPreviewFromBlob(blob) {
+    if (!blob || !resultImg) return;
+    const url = URL.createObjectURL(blob);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = url;
+    resultImg.src = url;
+  }
+
+  async function refreshPreview() {
+    const seq = ++composeSeq;
+    const blob = await composeBlob();
+    if (blob && seq === composeSeq) showPreviewFromBlob(blob);
+    return blob;
+  }
+
+  function scheduleCompose() {
+    clearTimeout(composeTimer);
+    composeTimer = setTimeout(() => {
+      if (!sourcePhoto) return;
+      refreshPreview();
+    }, 160);
+  }
+
+  /* ---------- حالت‌ها ---------- */
+  async function showResult() {
+    hideCamMsg();
+    hideFormMsg();
+    endSendingUI();
+    state = "result";
+    renderState();
+    await refreshPreview();
+  }
+
+  function resetBooth() {
+    stopStream();
+    clearTimeout(composeTimer);
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+    }
+    if (resultImg) resultImg.removeAttribute("src");
+    sourcePhoto = null;
+    composeSeq++;
+    counting = false;
+    starting = false;
+    if (countdown) countdown.hidden = true;
+    if (flash) flash.classList.remove("is-flash");
+    hideCamMsg();
+    hideFormMsg();
+    endSendingUI();
+    resetStartBtn();
+    setLiveControlsDisabled(false);
+    state = "idle";
+    renderState();
+  }
+
+  async function retake() {
+    resetBooth();
+    await startCamera();
+  }
+
+  function beginSendingUI() {
+    hideFormMsg();
+    if (sendBtn) {
+      sendBtn.classList.add("is-loading");
+      sendBtn.disabled = true;
+    }
+    if (sendLabel) sendLabel.textContent = "در حال ارسال…";
+    [guestName, guestNote, retakeBtn, downloadBtn].forEach((el) => {
+      if (el) el.disabled = true;
+    });
+    state = "sending";
+    renderState();
+  }
+
+  function endSendingUI() {
+    if (sendBtn) {
+      sendBtn.classList.remove("is-loading");
+      sendBtn.disabled = false;
+    }
+    if (sendLabel) sendLabel.textContent = "ارسال برای مسعود و حانیه";
+    [guestName, guestNote, retakeBtn, downloadBtn].forEach((el) => {
+      if (el) el.disabled = false;
+    });
+  }
+
+  async function sendPhoto() {
+    if (state === "sending" || state === "sent" || !sourcePhoto) return;
+    beginSendingUI();
+    try {
+      const blob = await composeBlob();
+      if (!blob) throw new Error("no-image");
+
+      const name = (guestName && guestName.value ? guestName.value : "").trim() || "یک مهمان";
+      const note = (guestNote && guestNote.value ? guestNote.value : "").trim();
+      const fd = new FormData();
+      fd.append("name", name);
+      fd.append("message", note || "—");
+      fd.append("_subject", CONFIG.subject);
+      fd.append("_template", "table");
+      fd.append("_captcha", "false");
+      fd.append("_url", CONFIG.pageUrl);
+      const safe = name
+        .replace(/[^\p{L}\p{N}]+/gu, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 28) || "guest";
+      fd.append("photo", blob, `yadgari-${safe}.jpg`);
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+      let res;
+      try {
+        res = await fetch(UPLOAD_URL, {
+          method: "POST",
+          body: fd,
+          headers: { Accept: "application/json" },
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (_) {}
+      const ok = res.ok && data && (data.success === true || data.success === "true");
+      if (!ok) throw new Error((data && data.message) || "upload-failed");
+
+      showPreviewFromBlob(blob);
+      state = "sent";
+      endSendingUI();
+      renderState();
+      if (sentTitle) {
+        try {
+          sentTitle.focus({ preventScroll: true });
+        } catch (_) {}
+      }
+      toast("یادگاری‌تان برای مسعود و حانیه فرستاده شد.");
+    } catch (err) {
+      state = "result";
+      endSendingUI();
+      renderState();
+      const aborted = err && err.name === "AbortError";
+      showFormMsg(
+        aborted
+          ? "ارسال طول کشید؛ اتصال اینترنت را بررسی کنید و دوباره تلاش کنید."
+          : "ارسال نشد؛ اتصال اینترنت را بررسی کنید و دوباره بزنید. می‌توانید عکس را دانلود هم بکنید."
+      );
+    }
+  }
+
+  async function downloadPhoto() {
+    if (!sourcePhoto) return;
+    try {
+      const blob = await composeBlob();
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "yadgari-masoud-hanieh.jpg";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast("عکس یادگاری در حال دانلود است.");
+    } catch (_) {
+      toast("دانلود عکس ممکن نشد؛ دوباره تلاش کنید.");
+    }
+  }
+
+  /* ---------- رویدادها ---------- */
+  if (startCamBtn) startCamBtn.addEventListener("click", startCamera);
+  if (shutterBtn) shutterBtn.addEventListener("click", handleShutter);
+  if (flipBtn) flipBtn.addEventListener("click", flipCamera);
+  if (closeCamBtn) {
+    closeCamBtn.addEventListener("click", () => {
+      if (counting) return;
+      stopCameraToIdle();
+      hideCamMsg();
+    });
+  }
+  if (pickBtnIdle) pickBtnIdle.addEventListener("click", () => pickFile(galleryInput));
+  if (pickBtnLive) pickBtnLive.addEventListener("click", () => pickFile(galleryInput));
+  if (phoneCamBtn) phoneCamBtn.addEventListener("click", () => pickFile(phoneCamInput));
+
+  if (galleryInput) {
+    galleryInput.addEventListener("change", () => {
+      const f = galleryInput.files && galleryInput.files[0];
+      handleFile(f);
+    });
+  }
+  if (phoneCamInput) {
+    phoneCamInput.addEventListener("change", () => {
+      const f = phoneCamInput.files && phoneCamInput.files[0];
+      handleFile(f);
+    });
+  }
+
+  if (guestName) guestName.addEventListener("input", scheduleCompose);
+  if (guestNote) guestNote.addEventListener("input", scheduleCompose);
+  if (sendBtn) sendBtn.addEventListener("click", sendPhoto);
+  if (retakeBtn) retakeBtn.addEventListener("click", retake);
+  if (againBtn) againBtn.addEventListener("click", retake);
+  if (downloadBtn) downloadBtn.addEventListener("click", downloadPhoto);
+  if (downloadBtnSent) downloadBtnSent.addEventListener("click", downloadPhoto);
+
+  /* وقتی از صفحهٔ عکس دور می‌شویم دوربین خاموش شود */
+  if (book && "IntersectionObserver" in window && sections.photo) {
+    const camObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          photoInView = entry.isIntersecting;
+          if (!entry.isIntersecting && (stream || state === "live" || state === "arming")) {
+            counting = false;
+            stopCameraToIdle();
+            hideCamMsg();
+          }
+        });
+      },
+      { root: book, threshold: 0.15 }
+    );
+    camObserver.observe(sections.photo);
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && (stream || state === "live" || state === "arming")) {
+      counting = false;
+      stopCameraToIdle();
+    }
+  });
+  window.addEventListener("pagehide", stopStream);
+
+  /* ---------- مقدار اولیه ---------- */
+  try {
+    const params = new URLSearchParams(location.search);
+    const to = params.get("to") || params.get("name");
+    if (to && guestName) guestName.value = to.trim().slice(0, 28);
+  } catch (_) {}
+
+  renderState();
+  setActivePage("invite");
+  if (location.hash === "#photo") {
+    requestAnimationFrame(() => {
+      goTo("photo", false);
+      setActivePage("photo");
+    });
+  }
+
+  /* برای دسترسی سریع در کنسول */
+  window.__invite = { goTo, CONFIG };
 })();
