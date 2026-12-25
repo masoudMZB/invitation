@@ -466,6 +466,9 @@
       counting = false;
     }
 
+    /* اگر در حین شمارش از صفحهٔ عکس خارج شده باشیم، عکسی گرفته نمی‌شود */
+    if (!stream || state !== "arming") return;
+
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     if (!vw || !vh) {
