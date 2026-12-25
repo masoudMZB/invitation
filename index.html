@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ece6dc">
   <title>دعوت‌نامهٔ عقد حانیه و مسعود | ۹ دی ۱۴۰۵</title>
-  <meta name="description" content="حانیه و مسعود شما را به مراسم عقد و پیوند خود دعوت می‌کنند؛ چهارشنبه ۹ دی ۱۴۰۵، باغ تالار باران. عکس یادگاری‌تان را هم برای ما بفرستید.">
+  <meta name="description" content="حانیه و مسعود شما را به مراسم عقد و پیوند خود دعوت می‌کنند؛ چهارشنبه ۹ دی ۱۴۰۵، باغ تالار باران.">
   <link rel="canonical" href="https://masoudmzb.github.io/invitation/">
 
   <meta property="og:type" content="website">
@@ -29,7 +29,7 @@
   <link rel="preload" href="assets/fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/Vazirmatn-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/img/paper-flowers.webp" as="image" type="image/webp">
-  <link rel="stylesheet" href="assets/css/style.css?v=10">
+  <link rel="stylesheet" href="assets/css/style.css?v=11">
 </head>
 <body>
 
@@ -48,8 +48,8 @@
     <span class="music-chip__label">موسیقی</span>
   </button>
 
-  <!-- ناوبری صفحه‌ها -->
-  <nav class="rail" aria-label="صفحه‌ها">
+  <!-- ناوبری صفحه‌ها — فعلاً صفحهٔ ۲ غیرفعال است -->
+  <nav class="rail" aria-label="صفحه‌ها" hidden>
     <button class="rail__dot is-active" type="button" data-goto="invite" aria-label="صفحهٔ ۱ — دعوت‌نامه" aria-current="true"></button>
     <button class="rail__dot" type="button" data-goto="photo" aria-label="صفحهٔ ۲ — عکس یادگاری"></button>
   </nav>
@@ -108,7 +108,7 @@
             <span class="corner-action__label">مسیریابی</span>
           </a>
 
-          <button class="corner-action corner-action--photo" type="button" data-goto="photo" aria-label="رفتن به صفحهٔ عکس یادگاری">
+          <button class="corner-action corner-action--photo" type="button" data-goto="photo" aria-label="رفتن به صفحهٔ عکس یادگاری" hidden>
             <span class="corner-action__disc" aria-hidden="true">
               <svg viewBox="0 0 24 25" focusable="false">
                 <path d="M3.2 8.9h3l1.2-2.1h9.2l1.2 2.1h3a1.3 1.3 0 0 1 1.3 1.3v7.4a1.3 1.3 0 0 1-1.3 1.3H3.2a1.3 1.3 0 0 1-1.3-1.3v-7.4a1.3 1.3 0 0 1 1.3-1.3Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/>
@@ -123,8 +123,12 @@
       </article>
     </section>
 
-    <!-- ================= صفحهٔ ۲: عکس یادگاری ================= -->
-    <section class="page page--photo" id="photo" aria-label="عکس یادگاری">
+    <!-- ================= صفحهٔ ۲: عکس یادگاری =================
+         موقتاً غیرفعال است. برای فعال‌سازی مجدد:
+         ۱) hidden را از همین section بردارید
+         ۲) hidden را از دکمهٔ .corner-action--photo و nav.rail بردارید
+    ============================================================ -->
+    <section class="page page--photo" id="photo" aria-label="عکس یادگاری" hidden>
       <article class="photo-card" aria-labelledby="photoTitle">
         <div class="photo-card__inner">
 
@@ -270,7 +274,7 @@
   </form>
   <iframe name="uploadSink" id="uploadSink" title="ارسال عکس" hidden></iframe>
 
-  <audio id="bgm" src="assets/music/invitation.mp3" preload="auto" autoplay></audio>
+  <audio id="bgm" src="assets/music/aroos.mp3" preload="auto" autoplay></audio>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -280,6 +284,6 @@
     </div>
   </noscript>
 
-  <script src="assets/js/main.js?v=13"></script>
+  <script src="assets/js/main.js?v=14"></script>
 </body>
 </html>

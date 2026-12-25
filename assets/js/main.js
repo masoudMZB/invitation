@@ -11,7 +11,7 @@
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   const CONFIG = {
-    musicStart: 20,
+    musicStart: 0,
     musicVolume: 0.55,
     font: "Vazirmatn, sans-serif",
   };
@@ -28,7 +28,7 @@
   }
 
   /* ============================================================
-     موسیقی — پخش خودکار از ثانیهٔ ۲۰ فایل، با تکرار همان بخش
+     موسیقی — پخش خودکار آهنگ عروس از ابتدا، با تکرار
      ============================================================ */
   const audio = $("#bgm");
   const musicBtn = $("#musicBtn");
@@ -196,7 +196,7 @@
 
   function goTo(name, smooth = true) {
     const target = sections[name];
-    if (!target) return;
+    if (!target || target.hidden) return;
     target.scrollIntoView({
       behavior: smooth && !reduced ? "smooth" : "auto",
       block: "start",
@@ -1128,7 +1128,7 @@
 
   renderState();
   setActivePage("invite");
-  if (location.hash === "#photo") {
+  if (location.hash === "#photo" && sections.photo && !sections.photo.hidden) {
     requestAnimationFrame(() => {
       goTo("photo", false);
       setActivePage("photo");
