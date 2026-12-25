@@ -63,6 +63,7 @@
   }
 
   function disarmGesture() {
+    if (musicBtn) musicBtn.classList.remove("is-armed");
     if (!gestureArmed) return;
     gestureArmed = false;
     GESTURE_EVENTS.forEach((type) => {
@@ -91,6 +92,7 @@
   function armGesture() {
     if (gestureArmed || !audio) return;
     gestureArmed = true;
+    if (musicBtn) musicBtn.classList.add("is-armed");
     GESTURE_EVENTS.forEach((type) => {
       document.addEventListener(type, onFirstGesture, { capture: true, passive: true });
     });
